@@ -79,12 +79,15 @@ type Models struct {
 
 	modelType ModelType
 	providers []catwalk.Provider
+	// showUnconfigured lists providers without credentials so one can be added.
+	showUnconfigured bool
 
 	keyMap struct {
 		Tab      key.Binding
 		UpDown   key.Binding
 		Select   key.Binding
 		Edit     key.Binding
+		All      key.Binding
 		Next     key.Binding
 		Previous key.Binding
 		Close    key.Binding
@@ -134,6 +137,10 @@ func NewModelsForType(com *common.Common, isOnboarding bool, modelType ModelType
 	m.keyMap.Edit = key.NewBinding(
 		key.WithKeys("ctrl+e"),
 		key.WithHelp("ctrl+e", "edit"),
+	)
+	m.keyMap.All = key.NewBinding(
+		key.WithKeys("ctrl+a"),
+		key.WithHelp("ctrl+a", "add provider"),
 	)
 	m.keyMap.UpDown = key.NewBinding(
 		key.WithKeys("up", "down"),
@@ -213,6 +220,14 @@ func (m *Models) HandleMsg(msg tea.Msg) Action {
 				Model:          modelItem.SelectedModel(),
 				ModelType:      modelItem.SelectedModelType(),
 				ReAuthenticate: isEdit,
+			}
+		case key.Matches(msg, m.keyMap.All):
+			if m.isOnboarding {
+				break
+			}
+			m.showUnconfigured = !m.showUnconfigured
+			if err := m.setProviderItems(); err != nil {
+				return util.ReportError(err)
 			}
 		case key.Matches(msg, m.keyMap.Tab):
 			if m.isOnboarding {
@@ -328,8 +343,19 @@ func (m *Models) ShortHelp() []key.Binding {
 	if m.isSelectedConfigured() {
 		h = append(h, m.keyMap.Edit)
 	}
-	h = append(h, m.keyMap.Close)
+	h = append(h, m.allProvidersKey(), m.keyMap.Close)
 	return h
+}
+
+// allProvidersKey names the toggle by what it does next.
+func (m *Models) allProvidersKey() key.Binding {
+	if !m.showUnconfigured {
+		return m.keyMap.All
+	}
+	return key.NewBinding(
+		key.WithKeys("ctrl+a"),
+		key.WithHelp("ctrl+a", "configured only"),
+	)
 }
 
 // FullHelp returns the full help view.
@@ -355,6 +381,9 @@ func (m *Models) isSelectedConfigured() bool {
 func (m *Models) setProviderItems() error {
 	t := m.com.Styles
 	cfg := m.com.Config()
+	// Providers without credentials stay out of the list until the owner asks
+	// to add one, unless nothing is configured yet.
+	showUnconfigured := m.isOnboarding || m.showUnconfigured || !cfg.IsConfigured()
 
 	var selectedItemID string
 	selectedType := m.modelType.Config()
@@ -419,6 +448,9 @@ func (m *Models) setProviderItems() error {
 
 		providerConfig, providerConfigured := cfg.Providers.Get(providerID)
 		if providerConfigured && providerConfig.Disable {
+			continue
+		}
+		if !providerConfigured && !showUnconfigured {
 			continue
 		}
 
