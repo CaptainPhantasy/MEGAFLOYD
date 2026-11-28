@@ -710,6 +710,9 @@ func (c *coordinator) buildAgent(ctx context.Context, promptTemplate *prompt.Pro
 	if err != nil {
 		return nil, err
 	}
+	if agent.Model == config.SelectedModelTypeSmall {
+		large = small
+	}
 
 	largeProviderCfg, _ := c.cfg.Config().Providers.Get(large.ModelCfg.Provider)
 	// The ralph loop is a top-level, user-driven feature; sub-agents never
