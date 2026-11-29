@@ -250,6 +250,9 @@ func Providers(cfg *Config, opts ...HyperTokenRefresher) ([]catwalk.Provider, er
 		} else {
 			providerList = slices.Collect(providers.Seq())
 		}
+		// Models this release knows about are added after the catalog is
+		// assembled, so they survive a refresh that replaces the cache.
+		providerList = withCuratedModels(providerList)
 		providerErr = errors.Join(catwalkErr, hyperErr)
 	})
 	return providerList, providerErr

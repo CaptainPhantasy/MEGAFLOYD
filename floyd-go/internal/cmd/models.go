@@ -15,13 +15,16 @@ import (
 
 var modelsCmd = &cobra.Command{
 	Use:   "models",
-	Short: "List all available models from known providers",
-	Long:  `List all available models from known providers. Shows provider name and model IDs. Unconfigured providers are marked with (not configured).`,
-	Example: `# List all available models
+	Short: "List the models of configured providers",
+	Long:  `List the models of configured providers as provider/model. Pass --all to include providers that are not configured yet.`,
+	Example: `# List the models of configured providers
 floyd models
 
-# Search models
-floyd models gpt5`,
+# Search those models
+floyd models gpt5
+
+# Include providers that are not configured yet
+floyd models --all`,
 	Args: cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cwd, err := ResolveCwd(cmd)
@@ -31,6 +34,7 @@ floyd models gpt5`,
 
 		dataDir, _ := cmd.Flags().GetString("data-dir")
 		debug, _ := cmd.Flags().GetBool("debug")
+		all, _ := cmd.Flags().GetBool("all")
 
 		cfg, err := config.Init(cwd, dataDir, debug)
 		if err != nil {
@@ -77,34 +81,36 @@ floyd models gpt5`,
 			}
 		}
 
-		// Add known but unconfigured providers from catwalk.
-		for _, kp := range cfg.KnownProviders() {
-			providerID := string(kp.ID)
-			if _, exists := entries[providerID]; exists {
-				continue
-			}
-			entry := &providerEntry{
-				name:       kp.Name,
-				configured: false,
-			}
-			for _, model := range kp.Models {
-				if term != "" {
-					matched := false
-					for _, s := range []string{providerID, kp.Name, model.ID, model.Name} {
-						if strings.Contains(strings.ToLower(s), term) {
-							matched = true
-							break
+		// With --all, add known but unconfigured providers from catwalk.
+		if all {
+			for _, kp := range cfg.KnownProviders() {
+				providerID := string(kp.ID)
+				if _, exists := entries[providerID]; exists {
+					continue
+				}
+				entry := &providerEntry{
+					name:       kp.Name,
+					configured: false,
+				}
+				for _, model := range kp.Models {
+					if term != "" {
+						matched := false
+						for _, s := range []string{providerID, kp.Name, model.ID, model.Name} {
+							if strings.Contains(strings.ToLower(s), term) {
+								matched = true
+								break
+							}
+						}
+						if !matched {
+							continue
 						}
 					}
-					if !matched {
-						continue
-					}
+					entry.models = append(entry.models, model.ID)
 				}
-				entry.models = append(entry.models, model.ID)
-			}
-			if len(entry.models) > 0 {
-				slices.Sort(entry.models)
-				entries[providerID] = entry
+				if len(entry.models) > 0 {
+					slices.Sort(entry.models)
+					entries[providerID] = entry
+				}
 			}
 		}
 
@@ -115,10 +121,13 @@ floyd models gpt5`,
 		sort.Strings(providerIDs)
 
 		if len(providerIDs) == 0 && len(args) == 0 {
-			return fmt.Errorf("no providers found")
+			if all {
+				return fmt.Errorf("no providers found")
+			}
+			return fmt.Errorf("no providers are configured")
 		}
 		if len(providerIDs) == 0 {
-			return fmt.Errorf("no providers found matching %q", term)
+			return fmt.Errorf("no models found matching %q", term)
 		}
 
 		if !isatty.IsTerminal(os.Stdout.Fd()) {
@@ -151,5 +160,6 @@ floyd models gpt5`,
 }
 
 func init() {
+	modelsCmd.Flags().Bool("all", false, "Include providers that are not configured yet")
 	rootCmd.AddCommand(modelsCmd)
 }

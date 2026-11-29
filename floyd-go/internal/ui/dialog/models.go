@@ -79,12 +79,15 @@ type Models struct {
 
 	modelType ModelType
 	providers []catwalk.Provider
+	// showUnconfigured lists providers without credentials so one can be added.
+	showUnconfigured bool
 
 	keyMap struct {
 		Tab      key.Binding
 		UpDown   key.Binding
 		Select   key.Binding
 		Edit     key.Binding
+		All      key.Binding
 		Next     key.Binding
 		Previous key.Binding
 		Close    key.Binding
@@ -134,6 +137,10 @@ func NewModelsForType(com *common.Common, isOnboarding bool, modelType ModelType
 	m.keyMap.Edit = key.NewBinding(
 		key.WithKeys("ctrl+e"),
 		key.WithHelp("ctrl+e", "edit"),
+	)
+	m.keyMap.All = key.NewBinding(
+		key.WithKeys("ctrl+a"),
+		key.WithHelp("ctrl+a", "add provider"),
 	)
 	m.keyMap.UpDown = key.NewBinding(
 		key.WithKeys("up", "down"),
@@ -213,6 +220,14 @@ func (m *Models) HandleMsg(msg tea.Msg) Action {
 				Model:          modelItem.SelectedModel(),
 				ModelType:      modelItem.SelectedModelType(),
 				ReAuthenticate: isEdit,
+			}
+		case key.Matches(msg, m.keyMap.All):
+			if m.isOnboarding {
+				break
+			}
+			m.showUnconfigured = !m.showUnconfigured
+			if err := m.setProviderItems(); err != nil {
+				return util.ReportError(err)
 			}
 		case key.Matches(msg, m.keyMap.Tab):
 			if m.isOnboarding {
@@ -328,8 +343,19 @@ func (m *Models) ShortHelp() []key.Binding {
 	if m.isSelectedConfigured() {
 		h = append(h, m.keyMap.Edit)
 	}
-	h = append(h, m.keyMap.Close)
+	h = append(h, m.allProvidersKey(), m.keyMap.Close)
 	return h
+}
+
+// allProvidersKey names the toggle by what it does next.
+func (m *Models) allProvidersKey() key.Binding {
+	if !m.showUnconfigured {
+		return m.keyMap.All
+	}
+	return key.NewBinding(
+		key.WithKeys("ctrl+a"),
+		key.WithHelp("ctrl+a", "configured only"),
+	)
 }
 
 // FullHelp returns the full help view.
@@ -355,6 +381,9 @@ func (m *Models) isSelectedConfigured() bool {
 func (m *Models) setProviderItems() error {
 	t := m.com.Styles
 	cfg := m.com.Config()
+	// Providers without credentials stay out of the list until the owner asks
+	// to add one, unless nothing is configured yet.
+	showUnconfigured := m.isOnboarding || m.showUnconfigured || !cfg.IsConfigured()
 
 	var selectedItemID string
 	selectedType := m.modelType.Config()
@@ -376,8 +405,10 @@ func (m *Models) setProviderItems() error {
 		}
 	}
 
-	// itemsMap contains the keys of added model items.
+	// itemsMap contains the keys of listed model items. knownModels also counts
+	// the models a hidden provider offers, so the history keeps them.
 	itemsMap := make(map[string]*ModelItem)
+	knownModels := make(map[string]bool)
 	groups := []ModelGroup{}
 	for id, p := range cfg.Providers.Seq2() {
 		if p.Disable {
@@ -399,6 +430,7 @@ func (m *Models) setProviderItems() error {
 				item := NewModelItem(t, provider, model, m.modelType, false)
 				group.AppendItems(item)
 				itemsMap[item.ID()] = item
+				knownModels[item.ID()] = true
 				if model.ID == currentModel.Model && string(provider.ID) == currentModel.Provider {
 					selectedItemID = item.ID()
 				}
@@ -447,6 +479,15 @@ func (m *Models) setProviderItems() error {
 
 		name := cmp.Or(displayProvider.Name, providerID)
 
+		for _, model := range displayProvider.Models {
+			knownModels[modelKey(providerID, model.ID)] = true
+		}
+		// A provider without credentials stays hidden until the owner asks to
+		// add one.
+		if !providerConfigured && !showUnconfigured {
+			continue
+		}
+
 		group := NewModelGroup(t, name, providerConfigured)
 		for _, model := range displayProvider.Models {
 			item := NewModelItem(t, provider, model, m.modelType, false)
@@ -466,16 +507,18 @@ func (m *Models) setProviderItems() error {
 		var validRecentItems []config.SelectedModel
 		for _, recent := range recentItems {
 			key := modelKey(recent.Provider, recent.Model)
-			item, ok := itemsMap[key]
-			if !ok {
+			if key == "" || !knownModels[key] {
+				continue
+			}
+			validRecentItems = append(validRecentItems, recent)
+			item, listed := itemsMap[key]
+			if !listed {
 				continue
 			}
 
 			// Show provider for recent items
 			item = NewModelItem(t, item.prov, item.model, m.modelType, true)
 			item.showProvider = true
-
-			validRecentItems = append(validRecentItems, recent)
 			recentGroup.AppendItems(item)
 			if recent.Model == currentModel.Model && recent.Provider == currentModel.Provider {
 				selectedItemID = item.ID()
@@ -494,8 +537,9 @@ func (m *Models) setProviderItems() error {
 		}
 	}
 
-	// Set model groups in the list.
+	// Set model groups in the list, keeping the typed search in effect.
 	m.list.SetGroups(groups...)
+	m.list.SetFilter(m.input.Value())
 	m.list.SetSelectedItem(selectedItemID)
 	if selectedItemID != "" {
 		m.list.ScrollToSelected()

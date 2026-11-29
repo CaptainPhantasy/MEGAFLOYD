@@ -1111,10 +1111,11 @@ func (c *Config) SetupAgents() {
 		},
 
 		AgentTask: {
-			ID:           AgentTask,
-			Name:         "Task",
-			Description:  "An agent that helps with searching for context and finding implementation details.",
-			Model:        SelectedModelTypeLarge,
+			ID:          AgentTask,
+			Name:        "Task",
+			Description: "An agent that helps with searching for context and finding implementation details.",
+			// Subagents run on the small model so they do not share the main model's rate limit.
+			Model:        SelectedModelTypeSmall,
 			ContextPaths: c.Options.ContextPaths,
 			AllowedTools: resolveReadOnlyTools(allowedTools),
 			// NO MCPs or LSPs by default

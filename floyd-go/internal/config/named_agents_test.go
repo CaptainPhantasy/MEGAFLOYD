@@ -8,6 +8,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBuiltInAgentsDefaultToTheirModels(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("FLOYD_GLOBAL_CONFIG", t.TempDir())
+	t.Setenv("FLOYD_GLOBAL_DATA", t.TempDir())
+	dir := t.TempDir()
+	raw := `{"options":{"disable_default_providers":true,"disable_provider_auto_update":true},"providers":{"fixture":{"type":"openai-compat","base_url":"http://127.0.0.1:9/v1","api_key":"fixture","models":[{"id":"model","name":"Fixture","context_window":32768,"default_max_tokens":128}]}},"models":{"large":{"provider":"fixture","model":"model"},"small":{"provider":"fixture","model":"model"}}}`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "floyd.json"), []byte(raw), 0o600))
+	store, err := Init(dir, "", false)
+	require.NoError(t, err)
+	store.SetupAgents()
+	require.Equal(t, SelectedModelTypeSmall, store.Config().Agents[AgentTask].Model, "subagents use the small model by default")
+	require.Equal(t, SelectedModelTypeLarge, store.Config().Agents[AgentCoder].Model, "the main agent uses the large model")
+}
+
 func TestNamedAgentsSurviveConfigurationLoadAndSetup(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("FLOYD_GLOBAL_CONFIG", t.TempDir())
