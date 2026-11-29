@@ -101,7 +101,7 @@ var providerKeyOverrides = map[catwalk.InferenceProvider]struct{ shared, own str
 // added only when the provider has no model with the same ID. A curated default
 // applies either way. The input slices are never modified.
 func withCuratedModels(providers []catwalk.Provider) []catwalk.Provider {
-	if len(providers) == 0 || len(curatedModels) == 0 {
+	if len(providers) == 0 {
 		return providers
 	}
 	out := slices.Clone(providers)

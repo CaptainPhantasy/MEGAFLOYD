@@ -405,8 +405,10 @@ func (m *Models) setProviderItems() error {
 		}
 	}
 
-	// itemsMap contains the keys of added model items.
+	// itemsMap contains the keys of listed model items. knownModels also counts
+	// the models a hidden provider offers, so the history keeps them.
 	itemsMap := make(map[string]*ModelItem)
+	knownModels := make(map[string]bool)
 	groups := []ModelGroup{}
 	for id, p := range cfg.Providers.Seq2() {
 		if p.Disable {
@@ -428,6 +430,7 @@ func (m *Models) setProviderItems() error {
 				item := NewModelItem(t, provider, model, m.modelType, false)
 				group.AppendItems(item)
 				itemsMap[item.ID()] = item
+				knownModels[item.ID()] = true
 				if model.ID == currentModel.Model && string(provider.ID) == currentModel.Provider {
 					selectedItemID = item.ID()
 				}
@@ -448,9 +451,6 @@ func (m *Models) setProviderItems() error {
 
 		providerConfig, providerConfigured := cfg.Providers.Get(providerID)
 		if providerConfigured && providerConfig.Disable {
-			continue
-		}
-		if !providerConfigured && !showUnconfigured {
 			continue
 		}
 
@@ -479,6 +479,15 @@ func (m *Models) setProviderItems() error {
 
 		name := cmp.Or(displayProvider.Name, providerID)
 
+		for _, model := range displayProvider.Models {
+			knownModels[modelKey(providerID, model.ID)] = true
+		}
+		// A provider without credentials stays hidden until the owner asks to
+		// add one.
+		if !providerConfigured && !showUnconfigured {
+			continue
+		}
+
 		group := NewModelGroup(t, name, providerConfigured)
 		for _, model := range displayProvider.Models {
 			item := NewModelItem(t, provider, model, m.modelType, false)
@@ -498,16 +507,18 @@ func (m *Models) setProviderItems() error {
 		var validRecentItems []config.SelectedModel
 		for _, recent := range recentItems {
 			key := modelKey(recent.Provider, recent.Model)
-			item, ok := itemsMap[key]
-			if !ok {
+			if key == "" || !knownModels[key] {
+				continue
+			}
+			validRecentItems = append(validRecentItems, recent)
+			item, listed := itemsMap[key]
+			if !listed {
 				continue
 			}
 
 			// Show provider for recent items
 			item = NewModelItem(t, item.prov, item.model, m.modelType, true)
 			item.showProvider = true
-
-			validRecentItems = append(validRecentItems, recent)
 			recentGroup.AppendItems(item)
 			if recent.Model == currentModel.Model && recent.Provider == currentModel.Provider {
 				selectedItemID = item.ID()
@@ -526,8 +537,9 @@ func (m *Models) setProviderItems() error {
 		}
 	}
 
-	// Set model groups in the list.
+	// Set model groups in the list, keeping the typed search in effect.
 	m.list.SetGroups(groups...)
+	m.list.SetFilter(m.input.Value())
 	m.list.SetSelectedItem(selectedItemID)
 	if selectedItemID != "" {
 		m.list.ScrollToSelected()
