@@ -60,7 +60,7 @@
     "@anthropic-ai/sdk": "^0.95.2",
     "@google/genai": "^1.49.0",
     "@jsquash/webp": "^1.5.0",
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "@legacy-ai/floyd-code-oauth": "workspace:^",
     "@legacy-ai/minidb": "workspace:^",
     "@legacy-ai/tree-sitter-bash": "workspace:^",
