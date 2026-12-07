@@ -42,7 +42,7 @@
   "dependencies": {
     "@legacy-ai/agent-core-v2": "workspace:^",
     "@legacy-ai/floyd-code-oauth": "workspace:^",
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/ws": "^8.18.0"
