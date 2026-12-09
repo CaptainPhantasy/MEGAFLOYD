@@ -146,3 +146,46 @@ Live state repair: `~/.megafloyd/desktop/navigation.json` no longer contains
   host, and `MEGAFLOYD_HOME` and `FLOYD_GLOBAL_CONFIG` are absolute. If the
   line reappears with the fixed build, the display now names a relative or
   missing path as such instead of showing a check mark.
+
+## 6. Release built, verified and installed
+
+Release identity: `2026.12.9-megafloyd-20261209T121854Z` (version `2026.12.9`,
+build id `megafloyd-20261209T121854Z`, source commit
+`a4fbf55c0e106276beb8dfb0717d4dc5b288245b`).
+
+Build inputs used: the Go engine was rebuilt from this checkout
+(`scripts/build-megafloyd.sh --host`), signed with the persistent identity
+(`scripts/sign-megafloyd-engine.mjs`), and embedded in a desktop bundle built by
+`desktop/desktop/scripts/build.mjs`. The pinned Kimi base app
+(`desktop/desktop/vendor/Kimi-3.2.17-arm64.app`) is absent from this machine, so
+the builder used the installed canonical `MEGAFLOYD.app` as its base; the build
+script supports that path and re-checked the bundle identifier before mutating.
+
+Artifacts (`/Volumes/SanDisk1Tb/MEGAFLOYD/.tmp/release-megafloyd-20261209T121854Z/out`):
+
+| File | SHA-256 |
+|---|---|
+| `megafloyd-darwin-arm64.tar.gz` (189,051,798 bytes) | `8876458eca5b40bdefe90a7c398acef1aa26ca70f5d8d302063af3303247b9a6` |
+| `manifest.json` | `afc5ce8a4892412ab5c0f24e6a309f05892131a21f610302a43c4fe915c94e6c` |
+| `install.sh` | `99966f72071723b68a76875bfe5f714bf367086811c710c0d930c8333a4ad9c2` |
+
+Verification:
+
+- `scripts/verify-megafloyd-package.py`: 5 of 5 checks pass (clean install,
+  install validation, corruption rejection, post-switch rollback, `update`
+  delegation).
+- Installed bundle: `codesign --verify --deep --strict` passes; embedded
+  `megafloyd --version` prints `MegaFloyd version 2026.12.9`; the packed
+  `app.asar` contains `resolveChassisDb` and `forgetSavedSession`;
+  `current/release.json` records engine SHA-256 `5df6f3ea…` and policy
+  `5bf0bb4a…`.
+- Installed at prefix `/Volumes/SanDisk1Tb/MEGAFLOYD`: `current` →
+  `releases/2026.12.9-megafloyd-20261209T121854Z`, `MEGAFLOYD.app` →
+  `current/MEGAFLOYD.app`, previous release kept as
+  `current.20261209T122045153137Z.bak-release`.
+- Activation not yet exercised: the running app (PID 3489) still serves the
+  2026.11.28 bundle, and `install-receipt.json` records
+  `runtime_restarted: false`. A restart is the remaining step.
+- The package contains only `darwin-arm64`; `megafloyd-release.py package`
+  refuses other targets ("this desktop package currently builds on
+  darwin-arm64"), so a Linux artifact must come from a Linux build host.
