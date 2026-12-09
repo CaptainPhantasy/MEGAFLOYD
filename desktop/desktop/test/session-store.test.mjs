@@ -12,6 +12,7 @@ import {
   findChassisDb,
   lookupChassisSession,
   lookupEngineSession,
+  resolveChassisDb,
   resolveSessionOwnership,
 } from '../src/session-store.mjs';
 
@@ -141,6 +142,36 @@ test('findChassisDb skips missing candidates', () => {
     assert.equal(findChassisDb(['/tmp/definitely-not-here.db']), null);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('store resolution prefers the data directory the engine reports', () => {
+  const reported = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-reported-'));
+  const requested = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-requested-'));
+  const reportedDb = path.join(reported, 'floyd.db');
+  const requestedDb = path.join(requested, 'floyd.db');
+  fs.writeFileSync(reportedDb, '');
+  fs.writeFileSync(requestedDb, '');
+  try {
+    assert.equal(
+      resolveChassisDb({ runtime: { data_dir: reported }, dataDir: requested }),
+      reportedDb,
+      'the running engine names the store it is serving',
+    );
+    assert.equal(
+      resolveChassisDb({ runtime: null, dataDir: requested }),
+      requestedDb,
+      'a requested directory is the fallback when the engine reports none',
+    );
+    assert.equal(
+      resolveChassisDb({ runtime: { data_dir: 'not-absolute' }, dataDir: null }),
+      null,
+      'a relative report is not a usable store',
+    );
+    assert.equal(resolveChassisDb({}), null, 'no directory means no store to inspect');
+  } finally {
+    fs.rmSync(reported, { recursive: true, force: true });
+    fs.rmSync(requested, { recursive: true, force: true });
   }
 });
 

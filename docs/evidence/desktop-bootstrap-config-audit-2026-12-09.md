@@ -1,0 +1,148 @@
+# Desktop bootstrap refusal and config audit repair — 2026-12-09
+
+Host: Mac-mini.local (macOS 27.3), account `floyd`, project root
+`/Volumes/SanDisk1Tb/MEGAFLOYD`. Times UTC unless noted.
+
+## 1. Reported symptom
+
+MegaFloyd desktop 2026.11.28 (Electron 43.7.3, engine 2.0.2) showed this banner
+on every launch instead of opening the app:
+
+> Could not verify which store owns session
+> ed8b81b0-8be6-46e3-b489-6234e4f10336: no chassis database found. Refusing to
+> open a possibly empty transcript.
+
+The same session was refused at every boot: `desktop.log` records
+`deep link session refused … owner=unknown engine=missing chassis=unknown` on
+2026-12-02 (six times), 2026-12-07 and 2026-12-09.
+
+## 2. Root causes (checked)
+
+1. **The desktop never told the store check where the store is.**
+   `desktop/desktop/src/main.mjs` called
+   `chassisDbCandidates({ workspace, home })` with no data directory.
+   `chassisDbCandidates` returns `[]` without one
+   (`desktop/desktop/src/session-store.mjs:12`), so `dbPath` was always `null`
+   and `lookupChassisSession` returned `unknown / no chassis database found`.
+   The Go engine had already reported the real store in its handshake
+   (`runtime.data_dir` = `…/data/workspaces/0eab…/floyd.db`), but nothing read
+   it. Result: every engine miss was reported as "ownership unknown", never as
+   "not found".
+2. **The dead session id was saved permanently.** `navigation.json` still named
+   session `ed8b81b0…`; the desktop only rewrites navigation after a successful
+   open, so the refusal repeated on every launch.
+3. **The session itself no longer exists.** The workspace store
+   `…/data/workspaces/0eab…/floyd.db` contains one session (`55e35285…`,
+   created 2026-12-02T09:02:50Z) and no `ed8b81b0…` row; no `floyd.db` under
+   `~/.megafloyd` contains it as a live row. The store was recreated at
+   09:02:50Z, which is exactly when the refusals began.
+
+## 3. Repairs
+
+Desktop (`desktop/desktop/src`):
+
+- `session-store.mjs` gains `resolveChassisDb({ runtime, dataDir })`. The
+  engine-reported `data_dir` wins; a requested data dir is only a fallback;
+  a relative report is rejected.
+- `main.mjs` `routeSession` uses that function, so the second store is really
+  inspected.
+- `main.mjs` gains `forgetSavedSession(id)`: a session that no store can
+  produce (`owner = none`) or that provably belongs to the CLI store
+  (`owner = chassis`) is dropped from `navigation.json`, so a dead link fails
+  once instead of forever. An `unknown` result (transient engine fault) keeps
+  the pointer for a retry.
+- The refusal log line now includes `db`, the store that was checked.
+
+TUI (`floyd-go`):
+
+- `internal/ui/dialog/config_audit.go` now audits only what MegaFloyd loads, in
+  load order: system, global config, global shell rc, global data, project
+  configs, and the workspace data file. It reports each path with an existence
+  state, lists the MCP servers each JSON file defines, and reports duplicates
+  only when one name is defined in more than one loaded file.
+  It no longer calls another application's `~/.claude/mcp.json` or
+  `~/.config/claude-code/mcp.json` "orphaned": only a leftover
+  `~/.floyd/mcp.json` is reported, as a legacy file with a merge hint.
+  The summary counts duplicates from the real files instead of asserting
+  "0 duplicate servers" unconditionally.
+- `internal/ui/model/ui.go` passes the workspace working directory and the
+  resolved data directory; the old single-file project lookup is gone.
+- `internal/megafloyd/dirs.go` rejects a non-absolute `MEGAFLOYD_HOME` or
+  `MEGAFLOYD_*_DIR` override instead of silently binding state to the process
+  working directory, and `internal/cmd/root.go` prints that error before any
+  command runs.
+
+Installer (`scripts/install-megafloyd.sh`):
+
+- `backup_if_exists` no longer moves a second same-second backup inside the
+  first backup directory.
+- `verify_install` checks that the installed binary reports the version that
+  was built, not just that it answers.
+- `write_build_receipt` writes `<prefix>/libexec/megafloyd/build-receipt.json`
+  with ref, commit, dirty flag, target, binary SHA-256 and install time, so a
+  remote operator can tell which source is installed.
+- `cleanup` removes its own temp directory wherever `TMPDIR` points
+  (previously it only cleaned `/tmp` and `/var/tmp`, so macOS runs leaked a
+  directory per install).
+
+Test hygiene: `go test ./...` failed on this machine for reasons unrelated to
+the code paths under test, because tests read the operator's live config and
+registry through inherited `FLOYD_*` overrides.
+
+- `floyd-go/internal/cmd/projects_test.go` wrote a `/test/project` row into the
+  real `~/.megafloyd/data/projects.json`; it now clears `FLOYD_GLOBAL_DATA`.
+- `floyd-go/internal/backend/backend_test.go` (`xdgIsolated`) and
+  `floyd-go/internal/workspace/multiclient_integration_test.go` (`xdgIsolate`)
+  inherited `FLOYD_GLOBAL_CONFIG`, so `TestFirstWinsMismatch_NoLogWhenIdentical`
+  and `TestClientWorkspace_ConfigChangedRefreshesSiblingCache` failed or passed
+  depending on the operator's config. Both helpers now clear the
+  `FLOYD_*`/`MEGAFLOYD_*` overrides after isolating `HOME` and the XDG dirs. The wrongly written row was removed from the live registry; the file
+before removal is preserved at
+`/Users/floyd/.megafloyd/data/projects.json.bak-test-pollution-20261209T005008Z`.
+
+Live state repair: `~/.megafloyd/desktop/navigation.json` no longer contains
+`session_id`; the prior bytes are preserved at
+`~/.megafloyd/desktop/navigation.json.bak-stale-session-20261209T005058Z`.
+
+## 4. Verification (checked)
+
+- `desktop/desktop`: `node --experimental-vm-modules --test test/*.test.mjs`
+  → 60 tests, 60 pass. New cases: the store comes from the engine handshake;
+  a session no store can produce is refused once and forgotten; an unknown
+  result keeps the pointer.
+- `floyd-go`: `go build ./...` exit 0; `go vet` clean on the changed packages;
+  `go test ./internal/config/... ./internal/megafloyd/... ./internal/megafloydweb/... ./internal/ui/...`
+  all ok; `go test ./internal/cmd/` ok; `go test ./...` completes with no
+  failing package (the two environment-dependent failures above are fixed).
+- Installer: `bash -n` clean; `--dry-run` completes and removes its temp
+  directory on macOS; a real install into `/tmp/mf-install-test` downloaded Go
+  1.26.6, built `a2f413d-dirty`, installed the binary and launcher, and passed
+  its own version check. The receipt it wrote:
+  `{"product":"megafloyd","version":"a2f413d-dirty","source":"checkout",
+  "ref":null,"branch":"fix/model-defaults-subagents-configured-providers",
+  "commit":"a2f413d54214e066f7980222d05252c9c04ceb2b","dirty":true,
+  "target":"Darwin-arm64","binary_sha256":"5f67f633…","installed_at":
+  "2026-12-09T00:53:24Z"}` (validated with `python3 -m json.tool`).
+- The desktop fix is not in the installed bundle: the running release
+  `2026.11.28-megafloyd-20261128T065434Z` was built from `08e0397` and ships
+  the old `app.asar`. A new release build is required for the code fix to run;
+  the live `navigation.json` repair stops this particular error on the next
+  launch of the current build.
+
+## 5. Not done / open
+
+- Releasing: `make -C desktop build` needs `desktop/desktop/vendor/
+  Kimi-3.2.17-arm64.app`, which is not present, and the release requires a
+  matching rebuilt web bundle and provenance. The code fix is complete and
+  tested but is not installed until that build is produced.
+- The remote installer builds `--ref main`. These fixes live on
+  `fix/model-defaults-subagents-configured-providers`; they reach a remote
+  install only after the branch is merged (or the installer is run with
+  `--ref <that branch>`).
+- The audit screenshot also showed the global config path as
+  `/w/Users/floyd/.megafloyd/config/floyd.json`. That prefix could not be
+  reproduced: the installed binary's `config path` prints
+  `/Users/floyd/.megafloyd/config/floyd.json`, `/w` does not exist on this
+  host, and `MEGAFLOYD_HOME` and `FLOYD_GLOBAL_CONFIG` are absolute. If the
+  line reappears with the fixed build, the display now names a relative or
+  missing path as such instead of showing a check mark.

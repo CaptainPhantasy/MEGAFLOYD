@@ -66,19 +66,38 @@ func CacheDir(home string) string {
 }
 
 // Resolve returns the full directory layout for the current environment.
+//
+// Every directory must be absolute. An override that is not (for example a
+// Windows-style "C:/..." or a bare folder name) is reported instead of being
+// resolved against whatever directory the process happens to be started from,
+// which would make state appear to move for no visible reason.
 func Resolve() (Dirs, error) {
 	home, err := HomeDir()
 	if err != nil {
 		return Dirs{}, err
 	}
-	return Dirs{
+	dirs := Dirs{
 		Home:   home,
 		Config: ConfigDir(home),
 		Data:   DataDir(home),
 		Cache:  CacheDir(home),
 		State:  filepath.Join(home, "state"),
 		Logs:   filepath.Join(home, "logs"),
-	}, nil
+	}
+	for _, field := range []struct {
+		name  string
+		value string
+	}{
+		{"home", dirs.Home},
+		{"config", dirs.Config},
+		{"data", dirs.Data},
+		{"cache", dirs.Cache},
+	} {
+		if !filepath.IsAbs(field.value) {
+			return Dirs{}, fmt.Errorf("%s directory %q is not an absolute path; set an absolute MEGAFLOYD_HOME or MEGAFLOYD_*_DIR override", field.name, field.value)
+		}
+	}
+	return dirs, nil
 }
 
 // Ensure creates every directory in the layout.
@@ -98,7 +117,11 @@ func (d Dirs) All() []string {
 
 func expandHome(p string) (string, error) {
 	if p != "~" && !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
-		return filepath.Clean(p), nil
+		cleaned := filepath.Clean(p)
+		if !filepath.IsAbs(cleaned) {
+			return "", fmt.Errorf("%q is not an absolute path", p)
+		}
+		return cleaned, nil
 	}
 	userHome, err := os.UserHomeDir()
 	if err != nil {

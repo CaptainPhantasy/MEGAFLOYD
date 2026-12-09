@@ -247,6 +247,15 @@ func Execute() {
 	// fix is to remove slog calls from config.Load and have it return
 	// warnings/diagnostics instead of logging them as a side effect.
 	slog.SetDefault(slog.New(slog.DiscardHandler))
+
+	// Resolve the directory layout before anything else. A non-absolute
+	// override would otherwise bind config and state to the process's current
+	// directory and make the same command see different files after a `cd`.
+	if _, err := megafloyd.Resolve(); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", filepath.Base(os.Args[0]), err)
+		os.Exit(1)
+	}
+
 	rootCmd.SetArgs(normalizeResumeArgs(os.Args[1:]))
 
 	// Present as megafloyd when the executable or MEGAFLOYD_BINARY_NAME says
