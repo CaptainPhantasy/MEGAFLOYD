@@ -504,6 +504,9 @@ install_web() {
 	fi
 
 	run mkdir -p "$LIBEXEC/bin"
+	# pnpm refuses a non-empty deploy target; keep the previous client in the
+	# backup directory so a reinstall is recoverable.
+	backup_if_exists "$LIBEXEC/web" "web"
 	(
 		cd "$SRC_DIR/floyd-code"
 		"${pnpm_cmd[@]}" install --frozen-lockfile
