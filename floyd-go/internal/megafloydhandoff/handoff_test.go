@@ -105,3 +105,41 @@ func TestCanonicalHandoffDefaultPortCollision(t *testing.T) {
 	require.NoError(t, err, "the other listener remains available")
 	require.NoError(t, connection.Close())
 }
+
+func TestCanonicalHandoffFindsLinuxPrefixInstallation(t *testing.T) {
+	t.Parallel()
+	prefix := t.TempDir()
+	launcher := filepath.Join(prefix, "bin", "megafloyd")
+	binary := filepath.Join(prefix, "libexec", "megafloyd", "megafloyd")
+	for _, p := range []string{binary, launcher} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o700))
+		require.NoError(t, os.WriteFile(p, []byte("#!/bin/sh\nexit 0\n"), 0o700))
+	}
+
+	inst, err := installed(binary)
+	require.NoError(t, err)
+
+	resolvedLauncher, err := filepath.EvalSymlinks(launcher)
+	require.NoError(t, err)
+	require.Equal(t, resolvedLauncher, inst.launcher, "the prefix launcher is the terminal command")
+	resolvedPlatform, err := filepath.EvalSymlinks(filepath.Dir(binary))
+	require.NoError(t, err)
+	require.Equal(t, resolvedPlatform, inst.platform)
+}
+
+func TestInstalledPathsAreUsedOnlyWhenTheyExist(t *testing.T) {
+	t.Parallel()
+	platform := t.TempDir()
+	require.Equal(t, "", installedFile(platform, "bin", "node"))
+	require.Equal(t, "", installedBundle(platform, "web", "dist-web"))
+
+	node := filepath.Join(platform, "bin", "node")
+	require.NoError(t, os.MkdirAll(filepath.Dir(node), 0o700))
+	require.NoError(t, os.WriteFile(node, []byte("#!/bin/sh\n"), 0o700))
+	require.Equal(t, node, installedFile(platform, "bin", "node"))
+
+	bundle := filepath.Join(platform, "web", "dist-web")
+	require.NoError(t, os.MkdirAll(bundle, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(bundle, "index.html"), []byte("<html>"), 0o600))
+	require.Equal(t, bundle, installedBundle(platform, "web", "dist-web"))
+}
