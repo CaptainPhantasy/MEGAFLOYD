@@ -250,10 +250,11 @@ async function downloadAndInstallRg(shareDir: string): Promise<string> {
     } else {
       const extractDir = join(tmp, 'extract');
       await mkdir(extractDir, { recursive: true });
+      // tar v8 removed the gzip option; extract detects compression from the
+      // archive header.
       await extractTar({
         file: archivePath,
         cwd: extractDir,
-        gzip: true,
         filter: (entryPath: string) => entryPath.endsWith(`/${rgBinaryName()}`),
       });
       const extracted = join(extractDir, `ripgrep-${RG_VERSION}-${target}`, rgBinaryName());
