@@ -504,15 +504,32 @@ install_web() {
 	fi
 
 	run mkdir -p "$LIBEXEC/bin"
+	local staging="$LIBEXEC/.web-new"
+	local previous=""
+	run rm -rf "$staging"
 	(
 		cd "$SRC_DIR/floyd-code"
 		"${pnpm_cmd[@]}" install --frozen-lockfile
 		"${pnpm_cmd[@]}" run build:packages
 		"${pnpm_cmd[@]}" --filter @legacy-ai/floyd-code run build
-		"${pnpm_cmd[@]}" --filter @legacy-ai/floyd-code deploy --prod --legacy "$LIBEXEC/web"
+		"${pnpm_cmd[@]}" --filter @legacy-ai/floyd-code deploy --prod --legacy "$staging"
 	)
-	[ -f "$LIBEXEC/web/dist/main.mjs" ] || die "web build produced no dist/main.mjs"
-	[ -f "$LIBEXEC/web/dist-web/index.html" ] || die "web build produced no dist-web/index.html"
+	[ -f "$staging/dist/main.mjs" ] || die "web build produced no dist/main.mjs"
+	[ -f "$staging/dist-web/index.html" ] || die "web build produced no dist-web/index.html"
+	if [ -d "$LIBEXEC/web" ]; then
+		previous="$LIBEXEC/web.previous.$$"
+		run mv "$LIBEXEC/web" "$previous"
+	fi
+	if ! run mv "$staging" "$LIBEXEC/web"; then
+		if [ -n "$previous" ]; then
+			run mv "$previous" "$LIBEXEC/web"
+		fi
+		die "could not install the new web client; the previous one was restored"
+	fi
+	if [ -n "$previous" ]; then
+		run mkdir -p "$BACKUP_DIR"
+		run mv "$previous" "$BACKUP_DIR/web.$(date +%Y%m%d%H%M%S)"
+	fi
 	run ln -sfn "$node_bin" "$LIBEXEC/bin/node"
 	log "installed web client: $LIBEXEC/web"
 }
