@@ -71,6 +71,15 @@ func installed(executable string) (installation, error) {
 				return installation{dir, launcher, platform}, nil
 			}
 		}
+		// Linux/prefix layout: <prefix>/bin/megafloyd launches the binary at
+		// <prefix>/libexec/megafloyd/megafloyd. Web assets and the node runtime
+		// sit beside that binary once --with-web has installed them.
+		if isFile(filepath.Join(dir, "megafloyd")) {
+			launcher := filepath.Clean(filepath.Join(dir, "..", "..", "bin", "megafloyd"))
+			if isFile(launcher) {
+				return installation{launcher: launcher, platform: dir}, nil
+			}
+		}
 		// A source verification binary can still discover its canonical install.
 		app := filepath.Join(dir, "current", "MEGAFLOYD.app")
 		if resolved, err := filepath.EvalSymlinks(app); err == nil {
@@ -92,6 +101,25 @@ func installed(executable string) (installation, error) {
 func isFile(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
+}
+
+// installedFile returns the joined path when the file is part of the
+// installation, and "" so the caller's normal discovery applies otherwise.
+func installedFile(platform string, parts ...string) string {
+	path := filepath.Join(append([]string{platform}, parts...)...)
+	if isFile(path) {
+		return path
+	}
+	return ""
+}
+
+// installedBundle returns the joined directory when it holds a web index.
+func installedBundle(platform string, parts ...string) string {
+	path := filepath.Join(append([]string{platform}, parts...)...)
+	if isFile(filepath.Join(path, "index.html")) {
+		return path
+	}
+	return ""
 }
 
 func normalize(opts Options) (Options, error) {
@@ -278,7 +306,20 @@ func ensureWeb(ctx context.Context, opts Options, inst installation) (string, er
 	if err != nil {
 		return "", err
 	}
-	result, err := megafloydweb.StartWeb(ctx, megafloydweb.Options{HomeDir: opts.Home, Port: port, CWD: opts.CWD, SessionID: opts.SessionID, GoHost: opts.Host, GoDataDir: opts.DataDir, SkipTailscale: true, DisableServe: true, Paths: megafloydweb.Paths{Node: filepath.Join(inst.platform, "bin", "node"), Server: filepath.Join(inst.platform, "web", "dist", "main.mjs"), Bundle: filepath.Join(inst.platform, "web", "dist-web")}})
+	// Prefer the files shipped with this installation, but let discovery find a
+	// system node or a bundle named by MEGAFLOYD_WEB_* when the install does not
+	// carry them (a Linux prefix install without --with-web, for example).
+	paths, err := megafloydweb.Resolve(megafloydweb.ResolveOptions{
+		CWD:        opts.CWD,
+		Executable: opts.Executable,
+		NodePath:   installedFile(inst.platform, "bin", "node"),
+		ServerPath: installedFile(inst.platform, "web", "dist", "main.mjs"),
+		BundlePath: installedBundle(inst.platform, "web", "dist-web"),
+	})
+	if err != nil {
+		return "", err
+	}
+	result, err := megafloydweb.StartWeb(ctx, megafloydweb.Options{HomeDir: opts.Home, Port: port, CWD: opts.CWD, SessionID: opts.SessionID, GoHost: opts.Host, GoDataDir: opts.DataDir, SkipTailscale: true, DisableServe: true, Paths: paths})
 	if err != nil {
 		return "", err
 	}

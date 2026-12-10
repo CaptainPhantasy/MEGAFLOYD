@@ -25,6 +25,21 @@ export function findChassisDb(candidates) {
   return null;
 }
 
+/**
+ * Resolve the store file to check for a session the web engine did not report.
+ * The engine's own handshake names the data directory it is serving, so that
+ * value wins; a requested data directory is only a fallback for an engine that
+ * did not report one. Without a data directory there is no store to inspect,
+ * and the caller must report the ownership as unknown rather than guessing.
+ */
+export function resolveChassisDb({ runtime, dataDir } = {}) {
+  const reported =
+    runtime && typeof runtime.data_dir === 'string' && path.isAbsolute(runtime.data_dir)
+      ? runtime.data_dir
+      : null;
+  return findChassisDb(chassisDbCandidates({ dataDir: reported ?? dataDir ?? null }));
+}
+
 export function lookupChassisSession({ dbPath, id, exec = execFileSync } = {}) {
   if (!SAFE_ID.test(id)) {
     return { status: 'unknown', error: 'session id is not a plain identifier' };

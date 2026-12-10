@@ -38,12 +38,17 @@ GO_VERSION=""
 DRY_RUN=0
 SKIP_PREREQS=0
 UNSUPPORTED_OS=0
+WITH_WEB=0
+NODE_BIN=""
+WEB_NODE_VERSION="24.15.0"
+PNPM_VERSION="10.33.0"
 
 OS=""
 ARCH=""
 TMP_DIR=""
 SRC_DIR=""
 GO_BIN=""
+BUILT_VERSION=""
 LIBEXEC=""
 LAUNCHER=""
 BIN_DEST=""
@@ -82,6 +87,13 @@ BUILD SOURCES (pick one)
   --binary PATH         install a prebuilt megafloyd binary instead of building
   --go-version VERSION  Go toolchain to install if none is suitable
                         (default: the go directive in floyd-go/go.mod, else 1.26.6)
+
+WEB CLIENT
+  --with-web            build and install the browser client (the /web target,
+                        the admin pane and the plugin catalog). Needs a source
+                        checkout, Node >= 24.15.0 and pnpm (or npx).
+  --node PATH           Node executable to embed for the web client
+                        (default: the first node on PATH)
 
 INSTALL LOCATION
   --prefix DIR          install prefix (default: /usr/local)
@@ -180,6 +192,17 @@ parse_args() {
 		--go-version=*)
 			GO_VERSION="${1#*=}"
 			;;
+		--with-web)
+			WITH_WEB=1
+			;;
+		--node)
+			[ "$#" -ge 2 ] || die "--node needs a path"
+			NODE_BIN="$2"
+			shift
+			;;
+		--node=*)
+			NODE_BIN="${1#*=}"
+			;;
 		--skip-prereqs)
 			SKIP_PREREQS=1
 			;;
@@ -234,8 +257,10 @@ make_tmp_dir() {
 cleanup() {
 	[ -n "$TMP_DIR" ] || return 0
 	[ -d "$TMP_DIR" ] || return 0
-	case "$TMP_DIR" in
-	/tmp/megafloyd-install.* | /var/tmp/megafloyd-install.*)
+	# Only remove a directory this script created. The name check is the
+	# guarantee; the location is not, because TMPDIR can point anywhere.
+	case "$(basename -- "$TMP_DIR")" in
+	megafloyd-install.*)
 		rm -rf -- "$TMP_DIR"
 		;;
 	*)
@@ -398,6 +423,7 @@ build_binary() {
 	BUILT_BIN="$TMP_DIR/$PROG"
 	local version
 	version="$(detect_version)"
+	BUILT_VERSION="$version"
 	local ldflags="-s -w -X ${VERSION_PKG}.Version=${version}"
 	log "building ${PROG} ${version} for ${OS}/${ARCH}"
 
@@ -416,19 +442,90 @@ build_binary() {
 }
 
 backup_if_exists() {
-	local path="$1" label="$2" ts dest
+	local path="$1" label="$2" ts dest suffix=0
 	if [ ! -e "$path" ]; then
 		return 0
 	fi
 	ts="$(date +%Y%m%d%H%M%S)"
 	dest="$BACKUP_DIR/${label}.${ts}"
+	# Two installs within the same second must not move the second copy into
+	# the first backup directory; keep each backup a distinct path.
+	while [ -e "$dest" ] || [ -L "$dest" ]; do
+		suffix=$((suffix + 1))
+		dest="$BACKUP_DIR/${label}.${ts}.${suffix}"
+	done
 	log "backing up $path -> $dest"
 	run mkdir -p "$BACKUP_DIR"
 	run mv "$path" "$dest"
 }
 
+# install_web builds the browser client and installs it beside the engine, so
+# the /web handoff, the admin pane and the plugin catalog work on Linux.
+install_web() {
+	if [ "$WITH_WEB" -ne 1 ]; then
+		return 0
+	fi
+	if [ -n "$BINARY_PATH" ]; then
+		die "--with-web needs a source checkout; --binary carries no web assets"
+	fi
+	[ -n "$SRC_DIR" ] || die "--with-web needs --source-dir or a clone"
+	[ -d "$SRC_DIR/floyd-code" ] || die "not a megafloyd checkout (missing floyd-code/): $SRC_DIR"
+
+	local node_bin="$NODE_BIN"
+	if [ -z "$node_bin" ]; then
+		node_bin="$(command -v node || true)"
+	fi
+	[ -n "$node_bin" ] || die "node not found; install Node >= $WEB_NODE_VERSION or pass --node PATH"
+	node_bin="$(cd "$(dirname -- "$node_bin")" && pwd -P)/$(basename -- "$node_bin")"
+	local node_version
+	node_version="$("$node_bin" --version | sed 's/^v//')"
+	version_ge "$node_version" "$WEB_NODE_VERSION" ||
+		die "node $node_version is older than $WEB_NODE_VERSION"
+
+	local -a pnpm_cmd
+	if command -v pnpm >/dev/null 2>&1; then
+		pnpm_cmd=(pnpm)
+	else
+		command -v npx >/dev/null 2>&1 || die "pnpm or npx is required for --with-web"
+		pnpm_cmd=(npx --yes "pnpm@$PNPM_VERSION")
+	fi
+
+	log "building the web client with node $node_version and ${pnpm_cmd[*]}"
+	if [ "$DRY_RUN" -eq 1 ]; then
+		printf '  + cd %q && %s install --frozen-lockfile
+' "$SRC_DIR/floyd-code" "${pnpm_cmd[*]}"
+		printf '  + %s run build:packages && %s --filter @legacy-ai/floyd-code run build
+' "${pnpm_cmd[*]}" "${pnpm_cmd[*]}"
+		printf '  + %s --filter @legacy-ai/floyd-code deploy --prod --legacy %q
+' "${pnpm_cmd[*]}" "$LIBEXEC/web"
+		printf '  + ln -sfn %q %q
+' "$node_bin" "$LIBEXEC/bin/node"
+		return 0
+	fi
+
+	run mkdir -p "$LIBEXEC/bin"
+	(
+		cd "$SRC_DIR/floyd-code"
+		"${pnpm_cmd[@]}" install --frozen-lockfile
+		"${pnpm_cmd[@]}" run build:packages
+		"${pnpm_cmd[@]}" --filter @legacy-ai/floyd-code run build
+		"${pnpm_cmd[@]}" --filter @legacy-ai/floyd-code deploy --prod --legacy "$LIBEXEC/web"
+	)
+	[ -f "$LIBEXEC/web/dist/main.mjs" ] || die "web build produced no dist/main.mjs"
+	[ -f "$LIBEXEC/web/dist-web/index.html" ] || die "web build produced no dist-web/index.html"
+	run ln -sfn "$node_bin" "$LIBEXEC/bin/node"
+	log "installed web client: $LIBEXEC/web"
+}
+
 write_launcher() {
 	local staged="$TMP_DIR/${PROG}-launcher"
+	local web_env=""
+	if [ -f "$LIBEXEC/web/dist/main.mjs" ] && [ -f "$LIBEXEC/web/dist-web/index.html" ]; then
+		web_env="MEGAFLOYD_WEB_NODE=\"$LIBEXEC/bin/node\"
+MEGAFLOYD_WEB_SCRIPT=\"$LIBEXEC/web/dist/main.mjs\"
+MEGAFLOYD_WEB_BUNDLE=\"$LIBEXEC/web/dist-web\"
+export MEGAFLOYD_WEB_NODE MEGAFLOYD_WEB_SCRIPT MEGAFLOYD_WEB_BUNDLE"
+	fi
 	cat >"$staged" <<EOF
 #!/usr/bin/env bash
 # ${PROG} launcher — generated by scripts/install-megafloyd.sh
@@ -460,6 +557,8 @@ if [ ! -x "\$MEGAFLOYD_BIN" ]; then
 	printf '%s launcher: missing executable %s\n' "$PROG" "\$MEGAFLOYD_BIN" >&2
 	exit 127
 fi
+
+${web_env}
 
 # Let the runtime select <cwd>/.megafloyd unless --data-dir is explicit.
 exec "\$MEGAFLOYD_BIN" "\$@"
@@ -506,6 +605,59 @@ setup_service_user() {
 	log "app home ready: $SERVICE_HOME/.$PROG"
 }
 
+# json_string strips characters that would break a JSON string literal.
+json_string() {
+	printf '%s' "$1" | tr -d '"'
+}
+
+# write_build_receipt records what a remote operator actually got: the source
+# kind and commit, whether the checkout was dirty, the version and the binary
+# checksum. Without it "which build is installed here?" can only be guessed.
+write_build_receipt() {
+	if [ "$DRY_RUN" -eq 1 ]; then
+		return 0
+	fi
+	local receipt="$LIBEXEC/build-receipt.json"
+	local commit="" dirty="false" checksum="" branch=""
+	local source_kind="clone" ref_json="null"
+	if [ -n "$BINARY_PATH" ]; then
+		source_kind="prebuilt"
+	elif [ -n "$SOURCE_DIR" ]; then
+		source_kind="checkout"
+	fi
+	if [ "$source_kind" = "clone" ]; then
+		ref_json=$(printf '"%s"' "$(json_string "$REF")")
+	fi
+	if [ -n "$SRC_DIR" ] && git -C "$SRC_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+		commit="$(git -C "$SRC_DIR" rev-parse HEAD 2>/dev/null || true)"
+		branch="$(git -C "$SRC_DIR" branch --show-current 2>/dev/null || true)"
+		if [ -n "$(git -C "$SRC_DIR" status --porcelain 2>/dev/null)" ]; then
+			dirty="true"
+		fi
+	fi
+	if command -v sha256sum >/dev/null 2>&1; then
+		checksum="$(sha256sum "$BIN_DEST" | awk '{ print $1 }')"
+	elif command -v shasum >/dev/null 2>&1; then
+		checksum="$(shasum -a 256 "$BIN_DEST" | awk '{ print $1 }')"
+	fi
+	cat >"$TMP_DIR/build-receipt.json" <<EOF
+{
+  "product": "$PROG",
+  "version": "$(json_string "${BUILT_VERSION:-unknown}")",
+  "source": "$source_kind",
+  "ref": $ref_json,
+  "branch": "$(json_string "$branch")",
+  "commit": "$commit",
+  "dirty": $dirty,
+  "target": "$OS-$ARCH",
+  "binary_sha256": "$checksum",
+  "installed_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+EOF
+	run install -m 0644 "$TMP_DIR/build-receipt.json" "$receipt"
+	log "build receipt: $receipt"
+}
+
 verify_install() {
 	if [ "$DRY_RUN" -eq 1 ]; then
 		log "dry run: skipping post-install verification"
@@ -513,6 +665,12 @@ verify_install() {
 	fi
 	local reported
 	reported="$("$BIN_DEST" --version 2>&1)" || die "installed binary failed to report its version"
+	if [ -n "${BUILT_VERSION:-}" ]; then
+		case "$reported" in
+		*"$BUILT_VERSION"*) ;;
+		*) die "installed binary reports '$reported' but the build version was $BUILT_VERSION" ;;
+		esac
+	fi
 	log "verified: $reported"
 }
 
@@ -545,6 +703,9 @@ Next steps (headless VM):
        sudo -u $run_as -H $PROG login
   3. Start the headless server:
        sudo -u $run_as -H $PROG server
+  4. Open the browser client (the /web target, the admin pane and the
+     plugin catalog):
+       sudo -u $run_as -H $PROG --web
 
 Environment overrides (all optional):
   MEGAFLOYD_HOME, MEGAFLOYD_CONFIG_DIR, MEGAFLOYD_DATA_DIR, MEGAFLOYD_CACHE_DIR
@@ -572,8 +733,10 @@ main() {
 		ensure_go
 	fi
 	build_binary
+	install_web
 	install_binary
 	setup_service_user
+	write_build_receipt
 	verify_install
 	print_next_steps
 }

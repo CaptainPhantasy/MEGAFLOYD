@@ -25,6 +25,14 @@ func xdgIsolate(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	// An inherited FLOYD_*/MEGAFLOYD_* override would point these tests at the
+	// operator's live MegaFloyd config and make the result depend on it.
+	for _, name := range []string{
+		"FLOYD_GLOBAL_CONFIG", "FLOYD_GLOBAL_DATA", "FLOYD_CACHE_DIR",
+		"MEGAFLOYD_HOME", "MEGAFLOYD_CONFIG_DIR", "MEGAFLOYD_DATA_DIR", "MEGAFLOYD_CACHE_DIR",
+	} {
+		t.Setenv(name, "")
+	}
 }
 
 // runtimeServer wires the production server handler around an

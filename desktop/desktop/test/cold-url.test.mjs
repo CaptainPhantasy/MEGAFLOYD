@@ -13,7 +13,7 @@ const host = 'unix:///fixture/megafloyd.sock';
 const navigationFile = '/fixture/desktop/navigation.json';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-async function fixture({ saved, env = {} } = {}) {
+async function fixture({ saved, env = {}, engineStatus = 'found', chassisStatus = 'missing' } = {}) {
   const app = new EventEmitter();
   let appReady = false;
   let resolveReady;
@@ -21,6 +21,7 @@ async function fixture({ saved, env = {} } = {}) {
   const exits = [];
   Object.assign(app, { setName() {}, setPath() {}, setAboutPanelOptions() {}, requestSingleInstanceLock: () => true, isReady: () => appReady, whenReady: () => ready, setAsDefaultProtocolClient() {}, quit() {}, exit: code => exits.push(code), dock: { setIcon() {} } });
   const created = [], loaded = [], lookups = [], errors = [], calls = [], copied = [];
+  const storeRequests = [], chassisLookups = [];
   const descriptors = new Map([
     [sid, { cwd: '/fixture/workspace', data_dir: '/fixture/custom-state', host, session_id: sid }],
     [second, { cwd: '/fixture/other-workspace', data_dir: '/fixture/other-state', host, session_id: second }],
@@ -51,12 +52,13 @@ async function fixture({ saved, env = {} } = {}) {
   }
   let engine;
   class Engine extends EventEmitter {
-    constructor(options) { super(); Object.assign(this, options); this.options = options; this.state = { status: 'idle' }; this.starts = []; this.switches = 0; this.releases = 0; engine = this; }
+    constructor(options) { super(); Object.assign(this, options); this.options = options; this.state = { status: 'idle' }; this.starts = []; this.switches = 0; this.releases = 0; this.notices = []; engine = this; }
     snapshot() { return this.state; }
     async start() { this.starts.push({ cwd: this.workspace, host: this.goHost, data_dir: this.dataDir }); this.state = { status: 'starting' }; }
     async switchWorkspace() { this.switches++; await this.start(); }
     release() { this.releases++; }
     clearNotice() {}
+    setNotice(notice) { this.notices.push(notice); }
   }
   let actions;
   const handlers = new Map();
@@ -79,7 +81,13 @@ async function fixture({ saved, env = {} } = {}) {
     './menu.mjs': { buildMenu: (_menu, value) => { actions = value; return {}; } },
     './updates.mjs': { checkPackageUpdate: noop, installPackageUpdate: noop },
     './meta.mjs': { tokenFromUrl: () => undefined }, './redact.mjs': { sanitizeState: value => value },
-    './session-store.mjs': { buildSessionNotice: noop, chassisDbCandidates: () => [], findChassisDb: () => null, lookupChassisSession: () => ({ status: 'missing' }), lookupEngineSession: async request => { lookups.push(request); return { status: 'found' }; }, resolveSessionOwnership: () => 'engine' },
+    './session-store.mjs': { buildSessionNotice: ({
+      id,
+      owner,
+      engine: engineLookup,
+      chassis: chassisLookup,
+      dbPath,
+    }) => ({ sessionId: id, owner, kind: `session-${owner}`, dbPath, engine: engineLookup?.status, chassis: chassisLookup?.status }), resolveChassisDb: request => { storeRequests.push(request); return '/fixture/store/floyd.db'; }, lookupChassisSession: request => { chassisLookups.push(request); return { status: chassisStatus }; }, lookupEngineSession: async request => { lookups.push(request); return { status: engineStatus }; }, resolveSessionOwnership: ({ engine: engineState, chassis }) => { if (engineState === 'found' || chassis === 'found') { if (engineState === 'found' && chassis === 'found') return 'both'; return engineState === 'found' ? 'engine' : 'chassis'; } if (engineState === 'unknown' || chassis === 'unknown') return 'unknown'; return 'none'; } },
   };
   const modules = new Map();
   async function load(file) {
@@ -96,7 +104,7 @@ async function fixture({ saved, env = {} } = {}) {
   }
   await (await load('../src/main.mjs')).evaluate();
   return {
-    app, engine, created, loaded, lookups, errors, calls, copied, files, handlers, exits,
+    app, engine, created, loaded, lookups, storeRequests, chassisLookups, errors, calls, copied, files, handlers, exits,
     get actions() { return actions; },
     get saved() { return JSON.parse(files.get(navigationFile)); },
     emitURL(url) { app.emit('open-url', { preventDefault() {} }, url); },
@@ -195,4 +203,41 @@ test('shared adapter startup accepts its actual registered port and desktop rele
   assert.equal(engine.healthTimer, null);
   assert.equal(engine.serverPort, null);
   assert.equal(engine.snapshot().status, 'released');
+});
+
+test('a saved session no store can produce is refused once, then forgotten', async () => {
+  const saved = {
+    cwd: '/fixture/workspace',
+    host,
+    data_dir: '/fixture/custom-state',
+    session_id: sid,
+  };
+  const f = await fixture({ saved, engineStatus: 'missing', chassisStatus: 'missing' });
+  await f.ready();
+  await f.engineReady();
+
+  assert.deepEqual(f.loaded, [], 'a dead session must not be opened as an empty transcript');
+  assert.equal(f.engine.notices.length, 1, 'the user is told once what happened');
+  assert.equal(f.engine.notices[0].kind, 'session-none');
+  assert.equal(f.engine.notices[0].dbPath, '/fixture/store/floyd.db');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(f.storeRequests)),
+    [{ runtime: { host, cwd: '/fixture/workspace', data_dir: '/fixture/custom-state' }, dataDir: '/fixture/custom-state' }],
+    'the store to inspect comes from the engine handshake, not an empty candidate list',
+  );
+  assert.equal(f.chassisLookups.length, 1);
+  assert.equal(f.saved.session_id, undefined, 'the dead pointer is dropped so the next launch succeeds');
+  assert.equal(f.saved.cwd, '/fixture/workspace', 'the workspace survives forgetting the session');
+  assert.equal(f.saved.data_dir, '/fixture/custom-state', 'the store binding survives forgetting the session');
+});
+
+test('an unverifiable session keeps its saved pointer for a retry', async () => {
+  const saved = { cwd: '/fixture/workspace', host, session_id: sid };
+  const f = await fixture({ saved, engineStatus: 'unknown', chassisStatus: 'missing' });
+  await f.ready();
+  await f.engineReady();
+
+  assert.equal(f.engine.notices.length, 1);
+  assert.equal(f.engine.notices[0].kind, 'session-unknown');
+  assert.equal(f.saved.session_id, sid, 'a transient engine fault must not discard the link');
 });

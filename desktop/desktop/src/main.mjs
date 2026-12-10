@@ -37,10 +37,9 @@ import { tokenFromUrl } from './meta.mjs';
 import { sanitizeState } from './redact.mjs';
 import {
   buildSessionNotice,
-  chassisDbCandidates,
-  findChassisDb,
   lookupChassisSession,
   lookupEngineSession,
+  resolveChassisDb,
   resolveSessionOwnership,
 } from './session-store.mjs';
 
@@ -466,6 +465,23 @@ function persistNavigation(value) {
   navigation = writeNavigation(NAVIGATION_STATE_FILE, value);
 }
 
+/**
+ * Drop a session id that no store owns so the next launch opens the app
+ * instead of refusing the same dead link again. The workspace, host and data
+ * directory stay as they are.
+ */
+function forgetSavedSession(id) {
+  if (navigation.session_id !== id) return;
+  const next = { ...navigation };
+  delete next.session_id;
+  try {
+    persistNavigation(next);
+    log.info('forgot session missing from every store', { session: id });
+  } catch (error) {
+    log.warn('desktop navigation save failed', { message: error?.message });
+  }
+}
+
 function reportHandoffError(error) {
   log.warn('desktop handoff failed', { message: error?.message });
   dialog.showErrorBox('MegaFloyd Handoff', String(error?.message ?? error));
@@ -558,9 +574,7 @@ async function routeSession(id, attempt) {
 
   // Spec C6: resolve against both stores before navigating. A session the
   // web engine does not own must not open as an empty transcript.
-  const dbPath = findChassisDb(
-    chassisDbCandidates({ workspace: engine.workspace, home: HOME_DIR }),
-  );
+  const dbPath = resolveChassisDb({ runtime: state.runtime, dataDir: engine.dataDir });
   const [engineLookup, chassisLookup] = await Promise.all([
     lookupEngineSession({ port: state.port, token: tokenFromUrl(state.url), id }),
     Promise.resolve(lookupChassisSession({ dbPath, id })),
@@ -587,7 +601,12 @@ async function routeSession(id, attempt) {
     owner,
     engine: engineLookup.status,
     chassis: chassisLookup.status,
+    db: dbPath,
   });
+  // A session neither store can produce is gone for good. Keeping it saved
+  // would fail the same link on every launch, so forget the dead pointer.
+  // An "unknown" result may be a transient engine fault; keep it for retry.
+  if (owner === 'none' || owner === 'chassis') forgetSavedSession(id);
   openHome(win);
 }
 

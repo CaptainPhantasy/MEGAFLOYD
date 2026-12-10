@@ -10,9 +10,13 @@ import (
 )
 
 func TestProjectsEmpty(t *testing.T) {
-	// Use a temp directory for projects.json
+	// Use a temp directory for projects.json. FLOYD_GLOBAL_DATA wins over
+	// XDG_DATA_HOME, so an inherited value would point the test at the
+	// operator's real registry.
 	tmpDir := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", tmpDir)
+	t.Setenv("FLOYD_GLOBAL_DATA", "")
+	t.Setenv("MEGAFLOYD_DATA_DIR", "")
 
 	var b bytes.Buffer
 	projectsCmd.SetOut(&b)
@@ -26,6 +30,8 @@ func TestProjectsEmpty(t *testing.T) {
 func TestProjectsJSON(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", tmpDir)
+	t.Setenv("FLOYD_GLOBAL_DATA", "")
+	t.Setenv("MEGAFLOYD_DATA_DIR", "")
 
 	// Register a project
 	err := projects.Register("/test/project", "/test/project/.floyd")

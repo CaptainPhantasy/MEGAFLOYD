@@ -3,6 +3,7 @@ package megafloyd
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -162,5 +163,31 @@ func TestEnsure(t *testing.T) {
 		if !info.IsDir() {
 			t.Fatalf("%s is not a directory", dir)
 		}
+	}
+}
+
+func TestHomeDirRejectsRelativeOverride(t *testing.T) {
+	clearEnv(t)
+	t.Setenv(HomeEnv, "w:/Users/floyd/.megafloyd")
+
+	if _, err := HomeDir(); err == nil {
+		t.Fatal("HomeDir accepted a non-absolute override")
+	}
+	if _, err := Resolve(); err == nil {
+		t.Fatal("Resolve accepted a non-absolute home")
+	}
+}
+
+func TestResolveRejectsRelativeConfigOverride(t *testing.T) {
+	clearEnv(t)
+	t.Setenv(HomeEnv, t.TempDir())
+	t.Setenv(ConfigEnv, "relative/config")
+
+	d, err := Resolve()
+	if err == nil {
+		t.Fatalf("Resolve accepted a relative config dir: %+v", d)
+	}
+	if !strings.Contains(err.Error(), "config directory") {
+		t.Fatalf("error should name the offending field, got %v", err)
 	}
 }

@@ -45,7 +45,6 @@ import (
 	"github.com/legacy-ai/floyd/internal/history"
 	"github.com/legacy-ai/floyd/internal/home"
 	"github.com/legacy-ai/floyd/internal/lsp"
-	"github.com/legacy-ai/floyd/internal/megafloyd"
 	"github.com/legacy-ai/floyd/internal/message"
 	"github.com/legacy-ai/floyd/internal/permission"
 	"github.com/legacy-ai/floyd/internal/pubsub"
@@ -5043,29 +5042,13 @@ func (m *UI) openConfigAuditDialog() tea.Cmd {
 		return nil
 	}
 
-	// Find project config path.
-	cfg := m.com.Config()
-	globalConfigPath := config.GlobalConfig()
-	var projectConfigPath string
-
-	if cfg != nil {
-		workingDir := m.com.Workspace.WorkingDir()
-		// Look for project-level config.
-		configNames := []string{"floyd.json", ".floyd.json"}
-		if megafloyd.IsActive() {
-			configNames = []string{"megafloyd.json", ".megafloyd.json"}
-		}
-		for _, name := range configNames {
-			path := filepath.Join(workingDir, name)
-			if _, err := os.Stat(path); err == nil {
-				projectConfigPath = path
-				break
-			}
-		}
+	// The audit enumerates the files the loader actually consults, in order,
+	// so it cannot drift from what MegaFloyd reads.
+	dataDir := ""
+	if cfg := m.com.Config(); cfg != nil {
+		dataDir = cfg.Options.DataDirectory
 	}
-
-	// Run the audit.
-	audit := dialog.RunConfigAudit(globalConfigPath, projectConfigPath, nil)
+	audit := dialog.RunConfigAudit(m.com.Workspace.WorkingDir(), dataDir)
 
 	configAuditDialog, err := dialog.NewConfigAudit(m.com, audit)
 	if err != nil {
