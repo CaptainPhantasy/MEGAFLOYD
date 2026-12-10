@@ -6,7 +6,9 @@ packages:
   - docs
 
 catalog:
-  zod: 4.3.6
+  # One zod copy for the whole workspace: mixing two copies breaks
+  # toJSONSchema, which receives schemas from the other instance.
+  zod: ^4.6.6
 
 overrides:
   "floyd-code>@tailwindcss/vite": "4.1.18"
