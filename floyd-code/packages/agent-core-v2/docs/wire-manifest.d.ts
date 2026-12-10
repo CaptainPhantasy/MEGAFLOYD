@@ -226,7 +226,7 @@ interface FileHistoryTrackedPayload {
   turnId: number;
   path: string;
   entry: {
-    key: string | null;
+    key: any;
     version: number;
     contentHash?: string;
     size?: number;
@@ -497,7 +497,7 @@ interface PlanRevisionPayload {
 interface PluginSessionStartPayload {
   _name: 'plugin.session_start';
   agentId: string;
-  content: string | null;
+  content: any;
 }
 
 /**
