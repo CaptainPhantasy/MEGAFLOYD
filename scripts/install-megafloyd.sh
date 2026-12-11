@@ -49,6 +49,9 @@ TMP_DIR=""
 SRC_DIR=""
 GO_BIN=""
 BUILT_VERSION=""
+SOURCE_COMMIT=""
+SOURCE_BRANCH=""
+SOURCE_DIRTY="false"
 LIBEXEC=""
 LAUNCHER=""
 BIN_DEST=""
@@ -407,6 +410,22 @@ resolve_source() {
 	fi
 }
 
+# record_source_identity captures the commit and worktree state before any
+# build step runs. Builds rewrite tracked artifacts (dist bundles), so a check
+# after the build would always report a dirty source that was clean when read.
+record_source_identity() {
+	SOURCE_COMMIT=""
+	SOURCE_BRANCH=""
+	SOURCE_DIRTY="false"
+	if [ -n "$SRC_DIR" ] && git -C "$SRC_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+		SOURCE_COMMIT="$(git -C "$SRC_DIR" rev-parse HEAD 2>/dev/null || true)"
+		SOURCE_BRANCH="$(git -C "$SRC_DIR" branch --show-current 2>/dev/null || true)"
+		if [ -n "$(git -C "$SRC_DIR" status --porcelain 2>/dev/null)" ]; then
+			SOURCE_DIRTY="true"
+		fi
+	fi
+}
+
 detect_version() {
 	if git -C "$SRC_DIR" rev-parse --git-dir >/dev/null 2>&1; then
 		git -C "$SRC_DIR" describe --tags --always --dirty 2>/dev/null || printf 'dev\n'
@@ -645,13 +664,9 @@ write_build_receipt() {
 	if [ "$source_kind" = "clone" ]; then
 		ref_json=$(printf '"%s"' "$(json_string "$REF")")
 	fi
-	if [ -n "$SRC_DIR" ] && git -C "$SRC_DIR" rev-parse --git-dir >/dev/null 2>&1; then
-		commit="$(git -C "$SRC_DIR" rev-parse HEAD 2>/dev/null || true)"
-		branch="$(git -C "$SRC_DIR" branch --show-current 2>/dev/null || true)"
-		if [ -n "$(git -C "$SRC_DIR" status --porcelain 2>/dev/null)" ]; then
-			dirty="true"
-		fi
-	fi
+	commit="$SOURCE_COMMIT"
+	branch="$SOURCE_BRANCH"
+	dirty="$SOURCE_DIRTY"
 	if command -v sha256sum >/dev/null 2>&1; then
 		checksum="$(sha256sum "$BIN_DEST" | awk '{ print $1 }')"
 	elif command -v shasum >/dev/null 2>&1; then
@@ -746,6 +761,7 @@ main() {
 	require_privileges
 	install_prereqs
 	resolve_source
+	record_source_identity
 	if [ -z "$BINARY_PATH" ]; then
 		ensure_go
 	fi
