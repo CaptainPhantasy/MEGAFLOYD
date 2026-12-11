@@ -95,3 +95,6 @@ __pycache__/
 # Local scratch work that must never enter a release payload
 /.scratch/
 /ouroboros/
+
+# Project-local quarantine and backups
+.quarantine/

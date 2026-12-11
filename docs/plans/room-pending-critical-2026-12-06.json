@@ -1,0 +1,365 @@
+{
+ "capturedAt": "2026-12-06",
+ "source": "environment-ecosystem/get_pending_critical via room gateway (thin-client SSH route) on inference",
+ "snapshotId": "snapshot-3c683643f64694c7",
+ "contentHash": "3c683643f64694c7f321d7394805d38732540d733c4b006e9c123ff221a56082",
+ "count": 50,
+ "tiers": {
+  "A_mcp_registry": [
+   {
+    "id": "mcp-plugin-airtable",
+    "subject": "mcp:plugin-airtable",
+    "state": "PENDING_CRITICAL",
+    "summary": "Airtable is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-atlassian-rovo",
+    "subject": "mcp:plugin-atlassian-rovo",
+    "state": "PENDING_CRITICAL",
+    "summary": "Atlassian Rovo (Jira and Confluence) is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-xcodebuildmcp",
+    "subject": "mcp:plugin-xcodebuildmcp",
+    "state": "PENDING_CRITICAL",
+    "summary": "Xcode build tools (iPhone app building) is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-canva",
+    "subject": "mcp:plugin-canva",
+    "state": "PENDING_CRITICAL",
+    "summary": "Canva is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-clickup",
+    "subject": "mcp:plugin-clickup",
+    "state": "PENDING_CRITICAL",
+    "summary": "ClickUp is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-cloudflare",
+    "subject": "mcp:plugin-cloudflare",
+    "state": "PENDING_CRITICAL",
+    "summary": "Cloudflare API is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-codex-security",
+    "subject": "mcp:plugin-codex-security",
+    "state": "PENDING_CRITICAL",
+    "summary": "Codex Security is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-consensus",
+    "subject": "mcp:plugin-consensus",
+    "state": "PENDING_CRITICAL",
+    "summary": "Consensus is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-creative_production_mcp",
+    "subject": "mcp:plugin-creative_production_mcp",
+    "state": "PENDING_CRITICAL",
+    "summary": "Creative Production is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-dataAnalyticsWidgets",
+    "subject": "mcp:plugin-dataAnalyticsWidgets",
+    "state": "PENDING_CRITICAL",
+    "summary": "Data Analytics is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-datadog",
+    "subject": "mcp:plugin-datadog",
+    "state": "PENDING_CRITICAL",
+    "summary": "Datadog is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-dropbox",
+    "subject": "mcp:plugin-dropbox",
+    "state": "PENDING_CRITICAL",
+    "summary": "Dropbox is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-figma",
+    "subject": "mcp:plugin-figma",
+    "state": "PENDING_CRITICAL",
+    "summary": "Figma is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-github",
+    "subject": "mcp:plugin-github",
+    "state": "PENDING_CRITICAL",
+    "summary": "GitHub is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-gmail",
+    "subject": "mcp:plugin-gmail",
+    "state": "PENDING_CRITICAL",
+    "summary": "Gmail is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-google-calendar",
+    "subject": "mcp:plugin-google-calendar",
+    "state": "PENDING_CRITICAL",
+    "summary": "Google Calendar is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-google-drive",
+    "subject": "mcp:plugin-google-drive",
+    "state": "PENDING_CRITICAL",
+    "summary": "Google Drive is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-granola",
+    "subject": "mcp:plugin-granola",
+    "state": "PENDING_CRITICAL",
+    "summary": "Granola is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-higgsfield",
+    "subject": "mcp:plugin-higgsfield",
+    "state": "PENDING_CRITICAL",
+    "summary": "Higgsfield is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-linear",
+    "subject": "mcp:plugin-linear",
+    "state": "PENDING_CRITICAL",
+    "summary": "Linear is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-monday-com",
+    "subject": "mcp:plugin-monday-com",
+    "state": "PENDING_CRITICAL",
+    "summary": "monday.com is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-notion",
+    "subject": "mcp:plugin-notion",
+    "state": "PENDING_CRITICAL",
+    "summary": "Notion is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-openai-api-key-local-confirmation",
+    "subject": "mcp:plugin-openai-api-key-local-confirmation",
+    "state": "PENDING_CRITICAL",
+    "summary": "OpenAI key placement check is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-posthog",
+    "subject": "mcp:plugin-posthog",
+    "state": "PENDING_CRITICAL",
+    "summary": "PostHog is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-sentry",
+    "subject": "mcp:plugin-sentry",
+    "state": "PENDING_CRITICAL",
+    "summary": "Sentry is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-shopify",
+    "subject": "mcp:plugin-shopify",
+    "state": "PENDING_CRITICAL",
+    "summary": "Shopify is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-slack",
+    "subject": "mcp:plugin-slack",
+    "state": "PENDING_CRITICAL",
+    "summary": "Slack is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-stripe",
+    "subject": "mcp:plugin-stripe",
+    "state": "PENDING_CRITICAL",
+    "summary": "Stripe is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-supabase",
+    "subject": "mcp:plugin-supabase",
+    "state": "PENDING_CRITICAL",
+    "summary": "Supabase is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-vercel",
+    "subject": "mcp:plugin-vercel",
+    "state": "PENDING_CRITICAL",
+    "summary": "Vercel is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-plugin-zoom",
+    "subject": "mcp:plugin-zoom",
+    "state": "PENDING_CRITICAL",
+    "summary": "Zoom is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-gemini-echo-mcp",
+    "subject": "mcp:gemini-echo-mcp",
+    "state": "PENDING_CRITICAL",
+    "summary": "GEMINI ECHO MCP is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-context-singularity-v2",
+    "subject": "mcp:context-singularity-v2",
+    "state": "PENDING_CRITICAL",
+    "summary": "context-singularity-v2 is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-floyd-devtools-server",
+    "subject": "mcp:floyd-devtools-server",
+    "state": "PENDING_CRITICAL",
+    "summary": "floyd-devtools-server is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-floyd-http-server",
+    "subject": "mcp:floyd-http-server",
+    "state": "PENDING_CRITICAL",
+    "summary": "floyd-http-server is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-floyd-safe-ops-server",
+    "subject": "mcp:floyd-safe-ops-server",
+    "state": "PENDING_CRITICAL",
+    "summary": "floyd-safe-ops-server is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-floyd-supercache-server",
+    "subject": "mcp:floyd-supercache-server",
+    "state": "PENDING_CRITICAL",
+    "summary": "floyd-supercache-server is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   },
+   {
+    "id": "mcp-floyd-terminal-server",
+    "subject": "mcp:floyd-terminal-server",
+    "state": "PENDING_CRITICAL",
+    "summary": "floyd-terminal-server is registered; installed runtime and end-to-end verification remain pending.",
+    "critical": true
+   }
+  ],
+  "B_product_catalog": [
+   {
+    "id": "product-codebase-cartographer",
+    "subject": "product:codebase-cartographer",
+    "state": "PENDING_CRITICAL",
+    "summary": "CodeBaseCartographer is cataloged as application; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-aterm",
+    "subject": "product:aterm",
+    "state": "PENDING_CRITICAL",
+    "summary": "ATerm is cataloged as application-and-mcp-server; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-cohort",
+    "subject": "product:cohort",
+    "state": "PENDING_CRITICAL",
+    "summary": "COHORT is cataloged as application-and-mcp-server; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-cursem-ide",
+    "subject": "product:cursem-ide",
+    "state": "PENDING_CRITICAL",
+    "summary": "CURSEM-IDE is cataloged as application; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-terminalone",
+    "subject": "product:terminalone",
+    "state": "PENDING_CRITICAL",
+    "summary": "TerminalOne is cataloged as application-and-cli; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-ff",
+    "subject": "product:ff",
+    "state": "PENDING_CRITICAL",
+    "summary": "Floyd CLI is cataloged as cli-and-mcp-server; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-casper",
+    "subject": "product:casper",
+    "state": "PENDING_CRITICAL",
+    "summary": "CASPER is cataloged as cli; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-qglm",
+    "subject": "product:qglm",
+    "state": "PENDING_CRITICAL",
+    "summary": "QGLM is cataloged as cli; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-oracle",
+    "subject": "product:oracle",
+    "state": "PENDING_CRITICAL",
+    "summary": "Legacy Oracle is cataloged as cli; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   },
+   {
+    "id": "product-legacyai-space",
+    "subject": "product:legacyai-space",
+    "state": "PENDING_CRITICAL",
+    "summary": "LegacyAI.space is cataloged as application-and-service; task-fit and end-to-end verification are pending before enforced use.",
+    "critical": true
+   }
+  ],
+  "C_governance_files": [
+   {
+    "id": "governance-file-4d0ce1f1f372dd92",
+    "subject": "governance-file:/Users/floyd/AGENTS.md",
+    "state": "PENDING_CRITICAL",
+    "summary": "AGENTS.md is a governance source. Any changed revision remains pending until its rules are reviewed and promoted.",
+    "critical": true
+   },
+   {
+    "id": "governance-file-5e303445090e0e51",
+    "subject": "governance-file:/Users/floyd/.codex/AGENTS.md",
+    "state": "PENDING_CRITICAL",
+    "summary": "AGENTS.md is a governance source. Any changed revision remains pending until its rules are reviewed and promoted.",
+    "critical": true
+   }
+  ]
+ }
+}
